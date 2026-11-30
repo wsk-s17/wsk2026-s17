@@ -1,0 +1,33 @@
+meta {
+  name: JSON instead of multipart
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:json {
+  {
+    "title": "Lease",
+    "signingMode": "parallel",
+    "signers": "bob"
+  }
+}
+
+tests {
+  test("status 415", function () {
+    expect(res.status).to.equal(415);
+  });
+
+  test("body is { message: \"Expected multipart/form-data\" }", function () {
+    expect(res.body).to.eql({ message: "Expected multipart/form-data" });
+  });
+}

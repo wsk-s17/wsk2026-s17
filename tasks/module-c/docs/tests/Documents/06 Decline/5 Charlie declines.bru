@@ -1,0 +1,44 @@
+meta {
+  name: Charlie declines
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/decline
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+body:json {
+  {
+    "reason": "Wrong amount"
+  }
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("returns a document card", function () {
+    expect(res.body).to.include.keys("id", "title", "status", "signingMode", "owner", "currentVersion", "signers", "canSign", "createdAt", "updatedAt");
+    expect(res.body.currentVersion.sha256).to.match(/^[0-9a-f]{64}$/);
+  });
+
+  test("document is declined", function () {
+    expect(res.body.status).to.equal("declined");
+  });
+
+  test("signer statuses are waiting, declined", function () {
+    expect(res.body.signers.map((s) => s.status)).to.eql(["waiting","declined"]);
+  });
+
+  test("stores the reason", function () {
+    expect(res.body.signers[1].declineReason).to.equal("Wrong amount");
+  });
+}

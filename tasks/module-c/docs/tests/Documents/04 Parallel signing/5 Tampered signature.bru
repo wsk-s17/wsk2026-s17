@@ -1,0 +1,38 @@
+meta {
+  name: Tampered signature
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/signatures
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+body:json {
+  {
+    "assertion": "{{assertionOfBob}}",
+    "signature": "{{tamperedSignature}}"
+  }
+}
+
+script:pre-request {
+  // Меняем первый символ подписи
+  const signature = bru.getVar("signatureOfBob");
+  bru.setVar("tamperedSignature", (signature[0] === "A" ? "B" : "A") + signature.slice(1));
+}
+
+tests {
+  test("status 401", function () {
+    expect(res.status).to.equal(401);
+  });
+
+  test("body is { message: \"Invalid signature\" }", function () {
+    expect(res.body).to.eql({ message: "Invalid signature" });
+  });
+}

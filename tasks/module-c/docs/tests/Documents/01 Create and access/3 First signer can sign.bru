@@ -1,0 +1,25 @@
+meta {
+  name: First signer can sign
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/documents/{{docId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("canSign is true", function () {
+    expect(res.body.canSign).to.equal(true);
+  });
+}

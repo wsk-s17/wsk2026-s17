@@ -1,0 +1,37 @@
+meta {
+  name: Owner sees the document
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/documents/{{docId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("returns a document card", function () {
+    expect(res.body).to.include.keys("id", "title", "status", "signingMode", "owner", "currentVersion", "signers", "canSign", "createdAt", "updatedAt");
+    expect(res.body.currentVersion.sha256).to.match(/^[0-9a-f]{64}$/);
+  });
+
+  test("signer statuses are waiting, waiting", function () {
+    expect(res.body.signers.map((s) => s.status)).to.eql(["waiting","waiting"]);
+  });
+
+  test("version 1, owner alice, signers in order", function () {
+    expect(res.body.currentVersion.version).to.equal(1);
+    expect(res.body.owner.username).to.equal("alice");
+    expect(res.body.signers.map((s) => [s.position, s.user.username])).to.eql([[1, "bob"], [2, "charlie"]]);
+    expect(res.body.canSign).to.equal(false);
+  });
+}

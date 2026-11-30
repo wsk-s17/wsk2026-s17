@@ -1,0 +1,21 @@
+meta {
+  name: Bob challenge
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/auth/challenge
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("authChallenge", res.body.challenge);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

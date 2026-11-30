@@ -1,0 +1,25 @@
+meta {
+  name: Me with invalid token
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: invalid-token
+}
+
+tests {
+  test("status 401", function () {
+    expect(res.status).to.equal(401);
+  });
+
+  test("body is {\"message\":\"Unauthenticated\"}", function () {
+    expect(res.body).to.eql({"message":"Unauthenticated"});
+  });
+}

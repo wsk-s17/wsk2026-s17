@@ -1,0 +1,26 @@
+meta {
+  name: Me
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("returns current user", function () {
+    expect(res.body.id).to.be.a("number");
+    expect(res.body.username).to.equal(bru.getEnvVar("username"));
+  });
+}

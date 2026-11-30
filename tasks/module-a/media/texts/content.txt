@@ -1,0 +1,184 @@
+ECOCITY WEBSITE CONTENT
+All texts and data are for demonstration purposes only. You may shorten, extend and rework the texts at your own discretion.
+
+==================================================
+GENERAL INFORMATION
+==================================================
+
+Name: EcoCity
+Slogan: A clean city starts with you
+Logo tagline: Clean city · Green future
+
+Contacts:
+Address: 40 Kenesary St., office 12, Astana
+Phone: +7 (7172) 55-12-34
+Email: info@ecocity.kz
+Office hours: Mon–Fri, 09:00–18:00
+
+Social media (links may point to "#"):
+Instagram, Telegram, YouTube
+
+Copyright: © 2026 EcoCity. All rights reserved.
+
+==================================================
+HOME PAGE
+==================================================
+
+--- Hero banner ---
+Heading: Let's make our city cleaner together
+Description: EcoCity brings together caring residents who want to see their city clean and green. Join clean-ups of parks, public gardens and riverbanks — every hour of your time makes the urban environment better.
+Button: Become a volunteer
+Secondary link: View events
+
+--- Mission ---
+Heading: Our mission
+Text: We are building a community of people who care about their city. Our mission is to turn caring for the environment into an everyday habit for every resident and to make taking part in eco-initiatives simple and accessible.
+
+Company goals:
+1. Regularly clear parks, public gardens, streets and riverbanks of litter.
+2. Involve residents of all ages in environmental initiatives.
+3. Increase the number of green spaces in the city.
+4. Build a culture of separate waste collection.
+
+--- Benefits of taking part ---
+Heading: Why join us
+1. Real results — after your very first clean-up you will see how your favourite place in the city changes.
+2. New friends — work in a team of like-minded people and meet people who share your interests.
+3. Flexible schedule — choose events on weekdays or weekends, in the morning or in the evening.
+4. Experience and certificates — receive a volunteer certificate and confirmed volunteer hours.
+5. Everything provided — gloves, bags, equipment and a safety briefing are provided on site.
+6. Caring for the future — you make the city better for yourself, your loved ones and future generations.
+
+--- Upcoming events block ---
+Heading: Upcoming events
+Subheading: Choose an event and take part together with the EcoCity team.
+Link: All events
+(Use any 3 cards from the "Eco events" section.)
+
+--- Call to become a volunteer ---
+Heading: Ready to change your city for the better?
+Text: Fill in a short application, create a team or join an existing one, and go to your first clean-up as soon as this weekend.
+Button: Apply now
+
+==================================================
+ABOUT PAGE
+==================================================
+
+--- Company description ---
+Heading: About EcoCity
+Text 1: EcoCity is a company that organises environmental events to clean up urban areas, parks, public gardens and the banks of rivers and lakes. We recruit volunteers, launch eco-initiatives and help volunteers team up.
+Text 2: We work together with city services, schools, universities and businesses. We prepare every event in advance: we get the area approved, provide participants with equipment and arrange for the collected waste to be taken away.
+
+--- Mission and principles ---
+Mission: To make caring for the urban environment a habit for every resident.
+
+Principles:
+1. Openness — anyone aged 14 or over can take part in our events.
+2. Safety — every event starts with a safety briefing, and all participants receive protective equipment.
+3. Responsibility — we sort the collected waste and send it for recycling.
+4. Teamwork — together we achieve more than alone.
+5. Respect for nature — we take care of plants, animals and water bodies.
+
+--- Areas of activity ---
+1. Park and public garden clean-up — we clear green areas of litter, leaves and dry branches.
+2. Riverbank clean-up — we collect plastic and household waste on the banks of rivers and lakes.
+3. City street clean-up — we tidy up courtyards, streets and public spaces.
+4. Urban greening — we plant trees, shrubs and flowers and take care of the plantings.
+
+--- Why volunteering matters ---
+Heading: Why volunteering matters
+Text: Volunteers are the heart of EcoCity. City services cannot always keep every area tidy, and residents' involvement helps solve pollution problems quickly. Moreover, a person who has once picked up litter in a park will never drop it there themselves — this is how volunteering changes people's attitude to their city.
+
+--- Results and planned contribution ---
+Heading: Our contribution to the city
+120+ — events held
+3,500 — volunteers in the community
+48 tonnes — of waste collected
+2,300 — trees and shrubs planted
+Plans for 2027: hold 200 events, clean up 30 km of shoreline and plant 5,000 trees.
+
+==================================================
+ECO EVENTS PAGE
+==================================================
+
+Heading: Eco events
+Description: We regularly hold clean-ups and greening campaigns in different districts of the city. Choose an event that interests you and find out more.
+
+Card 1
+Title: Clean Park
+Image: images/event-park.jpg
+Area: Park and public garden clean-up
+Date: 17 April 2027, 10:00
+Location: President's Park, Astana
+Description: A spring clean-up of park alleys and lawns after the winter. We will collect litter, leaves and dry branches and tidy up the recreation areas.
+
+Card 2
+Title: Clean Yesil Riverbank
+Image: images/event-river.jpg
+Area: Riverbank clean-up
+Date: 24 April 2027, 09:00
+Location: Yesil River Embankment, Astana
+Description: We clear the shoreline of plastic and household waste that ends up in the water. The collected plastic will be sent for recycling.
+
+Card 3
+Title: Green Quarter
+Image: images/event-greening.jpg
+Area: Urban greening
+Date: 8 May 2027, 11:00
+Location: Zhastar Square, Astana
+Description: We plant young trees and shrubs and lay out flower beds. EcoCity provides the equipment and seedlings.
+
+Card 4
+Title: Clean Street
+Image: images/event-street.jpg
+Area: City street clean-up
+Date: 15 May 2027, 10:00
+Location: Mangilik El Avenue, Astana
+Description: We clean pavements, lawns and public transport stops along one of the city's main streets.
+
+Card 5
+Title: Eco Yard
+Image: images/event-sorting.jpg
+Area: City street clean-up
+Date: 22 May 2027, 12:00
+Location: Northern Lights residential complex, Astana
+Description: A clean-up of the residential courtyard and a workshop on separate waste collection for local residents.
+
+Card 6
+Title: Graduates' Alley
+Image: images/about-team.jpg
+Area: Urban greening
+Date: 5 June 2027, 10:00
+Location: Botanical Garden, Astana
+Description: A joint campaign with the city's school graduates: we plant an alley of trees and install commemorative plaques.
+
+Card button/link text: Learn more
+
+==================================================
+"HOW TO BECOME A VOLUNTEER" PAGE
+==================================================
+
+Heading: How to become a volunteer
+Description: Joining the EcoCity community is easy — it takes just five steps.
+
+Steps:
+1. Get to know EcoCity — learn about our areas of activity and principles.
+2. Submit a preliminary application — fill in the form on this page.
+3. Create a team or join an existing one — with friends, colleagues or fellow students.
+4. Choose a suitable event — at a convenient time and in a convenient district.
+5. Take part in the event as part of a team — we will provide the equipment and safety briefing.
+
+Form:
+Form heading: Preliminary volunteer registration
+Note: Fields marked with an asterisk (*) are required.
+Fields:
+- Full name *   (hint: e.g. Aigerim Sadykova)
+- Email *   (hint: name@example.com)
+- Phone number *   (hint: +7 (700) 000-00-00)
+- Participation format *: Individual participation / As part of a team
+- Team name   (hint: fill in if you are taking part as a team)
+- Preferred area of activity *: Park and public garden clean-up / Riverbank clean-up / City street clean-up / Urban greening
+- Preferred time: Weekdays, morning / Weekdays, evening / Weekends, morning / Weekends, afternoon
+- I agree to the processing of my personal data *
+Button: Register
+Note below the form: This is a preliminary application. Once it has been reviewed, an EcoCity coordinator will contact you by email.

@@ -1,0 +1,27 @@
+meta {
+  name: Challenge
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/challenge
+  body: none
+  auth: none
+}
+
+script:post-response {
+  bru.setVar("challenge", res.body.challenge);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+
+  test("returns challenge and rpId", function () {
+    expect(res.body.challenge).to.be.a("string");
+    expect(res.body.rpId).to.equal(bru.getEnvVar("rpId"));
+    expect(res.body.expiresAt).to.be.a("string");
+  });
+}

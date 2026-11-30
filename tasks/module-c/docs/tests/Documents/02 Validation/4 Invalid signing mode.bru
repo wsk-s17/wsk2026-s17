@@ -1,0 +1,32 @@
+meta {
+  name: Invalid signing mode
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:multipart-form {
+  title: Lease
+  signingMode: random
+  signers: bob
+  file: @file(fixtures/contract-v1.pdf)
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("validation errors {\"signingMode\":\"invalid\"}", function () {
+    expect(res.body).to.eql({ message: "Validation failed", errors: {"signingMode":"invalid"} });
+  });
+}

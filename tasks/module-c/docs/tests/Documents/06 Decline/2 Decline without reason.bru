@@ -1,0 +1,31 @@
+meta {
+  name: Decline without reason
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/decline
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+body:json {
+  {
+    "reason": ""
+  }
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("validation errors {\"reason\":\"required\"}", function () {
+    expect(res.body).to.eql({ message: "Validation failed", errors: {"reason":"required"} });
+  });
+}

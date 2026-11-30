@@ -1,0 +1,28 @@
+meta {
+  name: Bob session
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/auth/sessions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "assertion": "{{assertion}}",
+    "signature": "{{signature}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("bobToken", res.body.accessToken);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

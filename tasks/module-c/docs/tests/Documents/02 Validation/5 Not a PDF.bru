@@ -1,0 +1,32 @@
+meta {
+  name: Not a PDF
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:multipart-form {
+  title: Lease
+  signingMode: parallel
+  signers: bob
+  file: @file(fixtures/not-a-pdf.txt)
+}
+
+tests {
+  test("status 415", function () {
+    expect(res.status).to.equal(415);
+  });
+
+  test("body is { message: \"Only PDF files are allowed\" }", function () {
+    expect(res.body).to.eql({ message: "Only PDF files are allowed" });
+  });
+}

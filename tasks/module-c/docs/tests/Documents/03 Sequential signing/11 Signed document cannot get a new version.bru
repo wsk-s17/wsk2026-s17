@@ -1,0 +1,29 @@
+meta {
+  name: Signed document cannot get a new version
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/documents/{{signedDocId}}/versions
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:multipart-form {
+  file: @file(fixtures/contract-v2.pdf)
+}
+
+tests {
+  test("status 409", function () {
+    expect(res.status).to.equal(409);
+  });
+
+  test("body is { message: \"Signed document cannot be changed\" }", function () {
+    expect(res.body).to.eql({ message: "Signed document cannot be changed" });
+  });
+}

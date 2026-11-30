@@ -1,0 +1,36 @@
+meta {
+  name: Events of the signed document
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/documents/{{signedDocId}}/events
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("records every action", function () {
+    expect(res.body.map((e) => e.type)).to.eql(["document_created", "signature_added", "signature_added", "document_signed"]);
+  });
+
+  test("hash chain is valid", function () {
+    const CryptoJS = require("crypto-js");
+    let prevHash = "0".repeat(64);
+    for (const event of res.body) {
+      expect(event.prevHash).to.equal(prevHash);
+      const data = [prevHash, event.type, event.userId, event.version, event.createdAt].join("|");
+      expect(event.hash).to.equal(CryptoJS.SHA256(data).toString(CryptoJS.enc.Hex));
+      prevHash = event.hash;
+    }
+  });
+}

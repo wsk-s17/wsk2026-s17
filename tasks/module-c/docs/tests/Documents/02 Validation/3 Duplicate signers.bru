@@ -1,0 +1,32 @@
+meta {
+  name: Duplicate signers
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:multipart-form {
+  title: Lease
+  signingMode: parallel
+  signers: bob,bob
+  file: @file(fixtures/contract-v1.pdf)
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("validation errors {\"signers\":\"invalid\"}", function () {
+    expect(res.body).to.eql({ message: "Validation failed", errors: {"signers":"invalid"} });
+  });
+}

@@ -1,0 +1,33 @@
+meta {
+  name: Sessions after 61 seconds
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/sessions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "assertion": "{{assertion}}",
+    "signature": "{{signature}}"
+  }
+}
+
+script:pre-request {
+  // Assertion живёт 60 секунд
+  await bru.sleep(61000);
+}
+
+tests {
+  test("status 401", function () {
+    expect(res.status).to.equal(401);
+  });
+
+  test("error message", function () {
+    expect(res.body.message).to.equal("Assertion expired");
+  });
+}

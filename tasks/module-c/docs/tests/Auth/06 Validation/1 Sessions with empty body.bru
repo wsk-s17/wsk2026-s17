@@ -1,0 +1,25 @@
+meta {
+  name: Sessions with empty body
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/sessions
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("body is {\"message\":\"Validation failed\",\"errors\":{\"assertion\":\"required\",\"signature\":\"required\"}}", function () {
+    expect(res.body).to.eql({"message":"Validation failed","errors":{"assertion":"required","signature":"required"}});
+  });
+}

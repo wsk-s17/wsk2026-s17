@@ -1,0 +1,29 @@
+meta {
+  name: Bob gets sign challenge
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/documents/{{signedDocId}}/signatures/challenge
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+script:post-response {
+  bru.setVar("signChallenge", res.body.challenge);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+
+  test("challenge is bound to the file hash", function () {
+    expect(res.body.challenge.startsWith("sig_" + res.body.sha256 + "_")).to.equal(true);
+  });
+}

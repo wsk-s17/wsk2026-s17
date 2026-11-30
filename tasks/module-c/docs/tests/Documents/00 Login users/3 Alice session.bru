@@ -1,0 +1,28 @@
+meta {
+  name: Alice session
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/sessions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "assertion": "{{assertion}}",
+    "signature": "{{signature}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("aliceToken", res.body.accessToken);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

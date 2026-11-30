@@ -1,0 +1,25 @@
+meta {
+  name: Nobody can sign a declined document
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/signatures/challenge
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+tests {
+  test("status 409", function () {
+    expect(res.status).to.equal(409);
+  });
+
+  test("body is { message: \"Document is not awaiting signatures\" }", function () {
+    expect(res.body).to.eql({ message: "Document is not awaiting signatures" });
+  });
+}

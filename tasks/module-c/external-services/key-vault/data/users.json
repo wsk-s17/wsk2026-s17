@@ -1,0 +1,7 @@
+[
+  { "id": "kv_u_001", "username": "alice", "pin": "1234" },
+  { "id": "kv_u_002", "username": "bob", "pin": "5678" },
+  { "id": "kv_u_003", "username": "charlie", "pin": "1111" },
+  { "id": "kv_u_004", "username": "diana", "pin": "2024" },
+  { "id": "kv_u_005", "username": "eve", "pin": "0000" }
+]

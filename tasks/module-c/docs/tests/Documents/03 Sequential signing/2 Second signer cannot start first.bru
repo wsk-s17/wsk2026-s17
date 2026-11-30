@@ -1,0 +1,25 @@
+meta {
+  name: Second signer cannot start first
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/documents/{{signedDocId}}/signatures/challenge
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+tests {
+  test("status 409", function () {
+    expect(res.status).to.equal(409);
+  });
+
+  test("body is { message: \"Not your turn to sign\" }", function () {
+    expect(res.body).to.eql({ message: "Not your turn to sign" });
+  });
+}

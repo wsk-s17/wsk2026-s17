@@ -1,0 +1,25 @@
+meta {
+  name: Charlie gets challenge for version 1
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/signatures/challenge
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+script:post-response {
+  bru.setVar("signChallenge", res.body.challenge);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}

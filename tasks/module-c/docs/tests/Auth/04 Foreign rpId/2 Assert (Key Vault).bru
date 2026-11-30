@@ -1,0 +1,31 @@
+meta {
+  name: Assert (Key Vault)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{keyVaultUrl}}/assert
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{username}}",
+    "pin": "{{pin}}",
+    "rpId": "other-team",
+    "challenge": "{{challenge}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("assertion", res.body.assertion);
+  bru.setVar("signature", res.body.signature);
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

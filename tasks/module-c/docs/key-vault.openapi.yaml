@@ -1,0 +1,243 @@
+openapi: 3.1.0
+info:
+  title: KeyVault
+  version: 1.0.0
+  description: |
+    Упрощённые Passkeys. KeyVault изображает "телефон пользователя": знает
+    пользователей и их PIN-коды и подписывает подтверждение входа (`assertion`)
+    ключом Ed25519.
+
+    Как KeyVault участвует во входе:
+    1. Клиент получает `challenge` и `rpId` у вашего API (`POST /auth/challenge`).
+    2. Клиент отправляет `username`, `pin`, `rpId` и `challenge` в `POST /assert`.
+    3. Клиент передаёт полученные `assertion` и `signature` в ваш API (`POST /auth/sessions`).
+    4. Ваш API проверяет подпись публичным ключом из `GET /public-key` и выдаёт свой `accessToken`.
+
+    Пошаговый разбор, чек-лист проверок и примеры кода — в KEY-VAULT.md.
+
+    Все ошибки приходят в JSON и всегда содержат поле `message`.
+security: []
+
+servers:
+  - url: https://key-vault.wsk17.dev
+  - url: http://localhost:4000
+    description: Локальный запуск
+
+paths:
+  /public-key:
+    get:
+      operationId: getPublicKey
+      summary: Публичный ключ для проверки подписей
+      description: |
+        Ключ не меняется, его можно скачать один раз при старте вашего API.
+        Отдаётся в двух форматах: PEM и сырые байты в base64.
+      responses:
+        '200':
+          description: Публичный ключ KeyVault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicKey'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /assert:
+    post:
+      operationId: assert
+      summary: Подтвердить действие PIN-кодом
+      description: |
+        Если `username` и `pin` верные, возвращает `assertion` и `signature`.
+        `rpId` и `challenge` KeyVault не проверяет, а просто кладёт в assertion:
+        их проверяет ваш API.
+
+        Так подтверждается любое действие, для которого ваш API выдал challenge:
+        - вход — challenge из `POST /auth/challenge` (`ch_…`);
+        - подпись документа — challenge из `POST /documents/{id}/signatures/challenge` (`sig_…`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssertRequest'
+            examples:
+              login:
+                summary: Подтверждение входа
+                value:
+                  username: alice
+                  pin: '1234'
+                  rpId: team42
+                  challenge: ch_9cac3c1c432a62a5bd3cabf014e9f592
+              signDocument:
+                summary: Подтверждение подписи документа
+                value:
+                  username: bob
+                  pin: '5678'
+                  rpId: team42
+                  challenge: sig_9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08_3f2a9c0e5b7d41a8b6c2e9f01d3a5b7c
+      responses:
+        '200':
+          description: Подписанное подтверждение входа
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssertResponse'
+        '400':
+          description: Не хватает полей или они неверного типа
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                message: Validation failed
+                errors:
+                  - path: body.pin
+                    message: 'Invalid input: expected string, received undefined'
+        '401':
+          description: Неверный username или PIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Invalid username or PIN
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  schemas:
+    PublicKey:
+      type: object
+      required: [algorithm, publicKeyPem, publicKeyRaw]
+      properties:
+        algorithm:
+          type: string
+          const: Ed25519
+          description: Алгоритм подписи
+        publicKeyPem:
+          type: string
+          description: Публичный ключ в формате PEM (SPKI). Подходит для Node.js, Python, OpenSSL
+          example: "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAR8MUK1ODsSKrW5D8IfPABTk4N0JZ6znAwQUhibiPhow=\n-----END PUBLIC KEY-----\n"
+        publicKeyRaw:
+          type: string
+          description: Те же 32 байта ключа в обычном base64. Подходит для PHP sodium
+          example: R8MUK1ODsSKrW5D8IfPABTk4N0JZ6znAwQUhibiPhow=
+
+    AssertRequest:
+      type: object
+      required: [username, pin, rpId, challenge]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: Имя пользователя
+          example: alice
+        pin:
+          type: string
+          minLength: 1
+          description: PIN-код пользователя
+          example: '1234'
+        rpId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Идентификатор вашего API из ответа, в котором выдан challenge
+          example: team42
+        challenge:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: |
+            Одноразовый challenge, выданный вашим API:
+            `POST /auth/challenge` (вход) или `POST /documents/{id}/signatures/challenge` (подпись документа)
+          example: ch_9cac3c1c432a62a5bd3cabf014e9f592
+
+    AssertResponse:
+      type: object
+      required: [assertion, signature]
+      properties:
+        assertion:
+          type: string
+          description: |
+            JSON со схемой `AssertionPayload`, закодированный в base64url.
+            Передавайте его в ваш API без изменений.
+          example: eyJzdWIiOiJrdl91XzAwMSIsInVzZXJuYW1lIjoiYWxpY2UiLCJycElkIjoidGVhbTQyIiwiY2hhbGxlbmdlIjoiY2hfOWNhYzNjMWM0MzJhNjJhNWJkM2NhYmYwMTRlOWY1OTIiLCJpYXQiOjE3OTE2NTQxNDUsImV4cCI6MTc5MTY1NDIwNX0
+          contentEncoding: base64url
+          contentMediaType: application/json
+          contentSchema:
+            $ref: '#/components/schemas/AssertionPayload'
+        signature:
+          type: string
+          description: |
+            Подпись Ed25519 (64 байта) в base64url.
+            Подписана сама строка `assertion`, а не JSON внутри неё.
+          example: jCb3DwaMmdjsy7mXku50-FLdBiwVagGqQH1yN6t9X-hAMkW7P6cB4B99_2Sh9iBMsoL5kcZYwCT0KtF6TUG4Bw
+
+    AssertionPayload:
+      type: object
+      description: Содержимое `assertion` после декодирования из base64url
+      required: [sub, username, rpId, challenge, iat, exp]
+      properties:
+        sub:
+          type: string
+          description: ID пользователя внутри KeyVault
+          example: kv_u_001
+        username:
+          type: string
+          description: Имя пользователя. По нему ваш API ищет пользователя в своей базе
+          example: alice
+        rpId:
+          type: string
+          description: rpId из запроса `/assert`. Должен совпасть с rpId вашего API
+          example: team42
+        challenge:
+          type: string
+          description: challenge из запроса `/assert`. Должен быть выдан вашим API и ещё не использован
+          example: ch_9cac3c1c432a62a5bd3cabf014e9f592
+        iat:
+          type: integer
+          description: Время выдачи, unix-время в секундах
+          example: 1791654145
+        exp:
+          type: integer
+          description: Время истечения, unix-время в секундах (всегда iat + 60)
+          example: 1791654205
+
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Описание ошибки
+
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message:
+          type: string
+          example: Validation failed
+        errors:
+          type: array
+          description: Все поля с ошибками
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path:
+                type: string
+                description: Где ошибка, в виде body.<поле>
+                example: body.pin
+              message:
+                type: string
+                example: 'Invalid input: expected string, received undefined'
+
+  responses:
+    NotFound:
+      description: Неизвестный путь
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Not Found

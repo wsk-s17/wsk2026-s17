@@ -1,0 +1,26 @@
+meta {
+  name: Signer downloads the file
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/documents/{{docId}}/file
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("is a PDF attachment", function () {
+    expect(res.headers["content-type"]).to.contain("application/pdf");
+    expect(res.headers["content-disposition"]).to.contain("attachment");
+  });
+}

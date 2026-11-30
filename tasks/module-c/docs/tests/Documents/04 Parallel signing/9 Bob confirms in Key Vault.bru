@@ -1,0 +1,31 @@
+meta {
+  name: Bob confirms in Key Vault
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{keyVaultUrl}}/assert
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "bob",
+    "pin": "5678",
+    "rpId": "{{rpId}}",
+    "challenge": "{{signChallenge}}"
+  }
+}
+
+script:post-response {
+  bru.setVar("assertion", res.body.assertion);
+  bru.setVar("signature", res.body.signature);
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}

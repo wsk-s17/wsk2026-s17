@@ -1,0 +1,27 @@
+meta {
+  name: Assert without fields
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{keyVaultUrl}}/assert
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{username}}"
+  }
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("message is \"Validation failed\"", function () {
+    expect(res.body.message).to.equal("Validation failed");
+  });
+}

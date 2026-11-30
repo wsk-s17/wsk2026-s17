@@ -1,0 +1,25 @@
+meta {
+  name: Signer sees it in the list
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/documents
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("list contains the document", function () {
+    expect(res.body.map((d) => d.id)).to.include(bru.getVar("docId"));
+  });
+}

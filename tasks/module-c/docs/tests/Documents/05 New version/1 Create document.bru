@@ -1,0 +1,42 @@
+meta {
+  name: Create document
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:multipart-form {
+  title: Lease agreement
+  signingMode: parallel
+  signers: bob,charlie
+  file: @file(fixtures/contract-v1.pdf)
+}
+
+script:post-response {
+  bru.setVar("docId", res.body.id);
+  bru.setVar("docSha256", res.body.currentVersion.sha256);
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+
+  test("returns a document card", function () {
+    expect(res.body).to.include.keys("id", "title", "status", "signingMode", "owner", "currentVersion", "signers", "canSign", "createdAt", "updatedAt");
+    expect(res.body.currentVersion.sha256).to.match(/^[0-9a-f]{64}$/);
+  });
+
+  test("document is pending", function () {
+    expect(res.body.status).to.equal("pending");
+  });
+}

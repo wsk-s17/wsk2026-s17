@@ -1,0 +1,25 @@
+meta {
+  name: Owner who is not a signer cannot sign
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/documents/{{signedDocId}}/signatures/challenge
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+tests {
+  test("status 403", function () {
+    expect(res.status).to.equal(403);
+  });
+
+  test("body is { message: \"You are not a signer of this document\" }", function () {
+    expect(res.body).to.eql({ message: "You are not a signer of this document" });
+  });
+}

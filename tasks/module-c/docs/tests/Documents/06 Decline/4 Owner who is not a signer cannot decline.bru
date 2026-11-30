@@ -1,0 +1,31 @@
+meta {
+  name: Owner who is not a signer cannot decline
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/decline
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:json {
+  {
+    "reason": "Changed my mind"
+  }
+}
+
+tests {
+  test("status 403", function () {
+    expect(res.status).to.equal(403);
+  });
+
+  test("body is { message: \"You are not a signer of this document\" }", function () {
+    expect(res.body).to.eql({ message: "You are not a signer of this document" });
+  });
+}

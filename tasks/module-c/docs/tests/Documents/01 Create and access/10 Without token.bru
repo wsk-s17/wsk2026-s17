@@ -1,0 +1,21 @@
+meta {
+  name: Without token
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/documents
+  body: none
+  auth: none
+}
+
+tests {
+  test("status 401", function () {
+    expect(res.status).to.equal(401);
+  });
+
+  test("body is { message: \"Unauthenticated\" }", function () {
+    expect(res.body).to.eql({ message: "Unauthenticated" });
+  });
+}

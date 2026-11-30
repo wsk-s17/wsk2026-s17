@@ -1,0 +1,32 @@
+meta {
+  name: Charlie cannot sign with an assertion of Bob
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/signatures
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+body:json {
+  {
+    "assertion": "{{assertionOfBob}}",
+    "signature": "{{signatureOfBob}}"
+  }
+}
+
+tests {
+  test("status 403", function () {
+    expect(res.status).to.equal(403);
+  });
+
+  test("body is { message: \"Assertion was issued for another user\" }", function () {
+    expect(res.body).to.eql({ message: "Assertion was issued for another user" });
+  });
+}

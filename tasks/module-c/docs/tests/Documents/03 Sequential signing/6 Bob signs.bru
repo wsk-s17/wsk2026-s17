@@ -1,0 +1,41 @@
+meta {
+  name: Bob signs
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/documents/{{signedDocId}}/signatures
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+body:json {
+  {
+    "assertion": "{{assertion}}",
+    "signature": "{{signature}}"
+  }
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+
+  test("returns a document card", function () {
+    expect(res.body).to.include.keys("id", "title", "status", "signingMode", "owner", "currentVersion", "signers", "canSign", "createdAt", "updatedAt");
+    expect(res.body.currentVersion.sha256).to.match(/^[0-9a-f]{64}$/);
+  });
+
+  test("document is pending", function () {
+    expect(res.body.status).to.equal("pending");
+  });
+
+  test("signer statuses are signed, waiting", function () {
+    expect(res.body.signers.map((s) => s.status)).to.eql(["signed","waiting"]);
+  });
+}

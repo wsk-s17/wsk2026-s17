@@ -1,0 +1,31 @@
+meta {
+  name: Without file
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/documents
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{aliceToken}}
+}
+
+body:multipart-form {
+  title: Lease
+  signingMode: parallel
+  signers: bob
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("validation errors {\"file\":\"required\"}", function () {
+    expect(res.body).to.eql({ message: "Validation failed", errors: {"file":"required"} });
+  });
+}

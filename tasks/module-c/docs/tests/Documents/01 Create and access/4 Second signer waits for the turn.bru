@@ -1,0 +1,25 @@
+meta {
+  name: Second signer waits for the turn
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/documents/{{docId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+tests {
+  test("status 200", function () {
+    expect(res.status).to.equal(200);
+  });
+
+  test("canSign is false", function () {
+    expect(res.body.canSign).to.equal(false);
+  });
+}

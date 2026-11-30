@@ -1,0 +1,32 @@
+meta {
+  name: Reused assertion
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/documents/{{signedDocId}}/signatures
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{bobToken}}
+}
+
+body:json {
+  {
+    "assertion": "{{assertion}}",
+    "signature": "{{signature}}"
+  }
+}
+
+tests {
+  test("status 409", function () {
+    expect(res.status).to.equal(409);
+  });
+
+  test("body is { message: \"You have already signed this version\" }", function () {
+    expect(res.body).to.eql({ message: "You have already signed this version" });
+  });
+}

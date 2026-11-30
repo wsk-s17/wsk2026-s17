@@ -1,0 +1,30 @@
+meta {
+  name: Assert with wrong PIN
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{keyVaultUrl}}/assert
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "username": "{{username}}",
+    "pin": "9999",
+    "rpId": "{{rpId}}",
+    "challenge": "ch_any"
+  }
+}
+
+tests {
+  test("status 401", function () {
+    expect(res.status).to.equal(401);
+  });
+
+  test("error message", function () {
+    expect(res.body.message).to.equal("Invalid username or PIN");
+  });
+}

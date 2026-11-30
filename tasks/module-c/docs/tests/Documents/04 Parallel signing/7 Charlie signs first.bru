@@ -1,0 +1,36 @@
+meta {
+  name: Charlie signs first
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/signatures
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{charlieToken}}
+}
+
+body:json {
+  {
+    "assertion": "{{assertion}}",
+    "signature": "{{signature}}"
+  }
+}
+
+tests {
+  test("status 201", function () {
+    expect(res.status).to.equal(201);
+  });
+
+  test("document is pending", function () {
+    expect(res.body.status).to.equal("pending");
+  });
+
+  test("signer statuses are waiting, signed", function () {
+    expect(res.body.signers.map((s) => s.status)).to.eql(["waiting","signed"]);
+  });
+}

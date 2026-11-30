@@ -1,0 +1,1103 @@
+openapi: 3.1.0
+info:
+  title: Module C - REST API
+  version: 1.0.0
+  description: |
+    Контракт API, который реализует участник: вход через Key Vault (упрощённые
+    Passkeys) и подписание PDF-документов.
+
+    Подробные правила — в `INSTRUCTIONS_RU.md`, сценарий входа и проверка подписи
+    Key Vault — в `KEY-VAULT.md`, API самого Key Vault — в `key-vault.openapi.yaml`.
+
+    ## Ответы совпадают один в один
+    Ответы проверяются автотестами: коды ответов, структура JSON и тексты
+    `message` должны совпадать со спецификацией полностью, включая регистр и
+    знаки препинания. Для каждой ошибки ниже перечислены все допустимые тексты.
+
+    ## Формат ошибок
+    Любая ошибка — `{ "message": "..." }`. Ошибка валидации (`400`) —
+    `{ "message": "Validation failed", "errors": { "<поле>": "required" | "invalid" } }`:
+    - `required` — поля нет, оно `null` или пустая строка (строка из пробелов тоже пустая);
+    - `invalid` — поле есть, но неверного типа или не проходит правило;
+    - в `errors` перечислены все поля с ошибками, по одному значению на поле.
+
+    Если тело JSON-запроса отсутствует или это не JSON-объект, все обязательные
+    поля считаются `required`. Если `Content-Type: application/json`, но тело —
+    не валидный JSON, ответ `400 { "message": "Invalid JSON body" }`.
+    Неизвестный путь — `404 { "message": "Not Found" }`.
+
+    ## Порядок проверок
+    Если нарушено несколько правил, возвращается первая ошибка в порядке:
+    1. `401` — токен;
+    2. тело запроса — `415`, `413`, `400`;
+    3. `404` — существование и видимость документа;
+    4. `403` — права;
+    5. `409` — состояние документа;
+    6. остальные проверки.
+
+    Точный порядок для каждой операции указан в её описании.
+servers:
+  - url: http://localhost:3000
+    description: Локальный запуск
+
+tags:
+  - name: Auth
+    description: Вход через Key Vault и текущий пользователь
+  - name: Documents
+    description: Документы, версии, подписание и журнал
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/challenge:
+    post:
+      tags: [Auth]
+      operationId: createAuthChallenge
+      summary: Выдать challenge для входа
+      description: |
+        Тело не нужно. Challenge одноразовый и живёт 5 минут. Клиент подтверждает
+        его в Key Vault (`POST /assert`) и передаёт ответ в `POST /auth/sessions`.
+      security: []
+      responses:
+        '201':
+          description: Challenge выдан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthChallenge'
+        '400':
+          $ref: '#/components/responses/InvalidJsonBody'
+
+  /auth/sessions:
+    post:
+      tags: [Auth]
+      operationId: createSession
+      summary: Войти по подтверждению Key Vault
+      description: |
+        Проверки по порядку:
+        1. `400` `Validation failed` — `assertion`, `signature` обязательны и непустые;
+        2. `401` `Invalid signature` — подпись Key Vault не сходится;
+        3. `401` `Invalid assertion` — `assertion` не декодируется в JSON со всеми полями;
+        4. `401` `Assertion was issued for another rpId` — `rpId` в assertion не ваш;
+        5. `401` `Assertion expired` — `exp` в assertion прошёл;
+        6. `401` `Challenge is invalid, expired or already used` — challenge не выдавался
+           `POST /auth/challenge`, истёк или уже использован;
+        7. `401` `User not found` — пользователя с `username` из assertion нет в базе.
+
+        Challenge помечается использованным только после проверок 2–5.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignedAssertion'
+      responses:
+        '201':
+          description: Вход выполнен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: Невалидное тело
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SignedAssertionValidationError'
+                  - $ref: '#/components/schemas/InvalidJsonBodyError'
+              examples:
+                missingFields:
+                  summary: Тело пустое
+                  value: { message: Validation failed, errors: { assertion: required, signature: required } }
+                wrongTypes:
+                  summary: Поля не строки
+                  value: { message: Validation failed, errors: { assertion: invalid, signature: invalid } }
+                invalidJson:
+                  summary: Тело — не валидный JSON
+                  value: { message: Invalid JSON body }
+        '401':
+          description: Подтверждение не прошло проверку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionUnauthorizedError'
+              examples:
+                invalidSignature: { value: { message: Invalid signature } }
+                invalidAssertion: { value: { message: Invalid assertion } }
+                anotherRpId: { value: { message: Assertion was issued for another rpId } }
+                expired: { value: { message: Assertion expired } }
+                challenge: { value: { message: 'Challenge is invalid, expired or already used' } }
+                userNotFound: { value: { message: User not found } }
+
+  /me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      summary: Текущий пользователь
+      responses:
+        '200':
+          description: Текущий пользователь
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /documents:
+    get:
+      tags: [Documents]
+      operationId: listDocuments
+      summary: Мои документы
+      description: |
+        Документы, в которых текущий пользователь — владелец или подписант.
+        Сначала новые (по убыванию `id`). Нет документов — пустой массив.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Фильтр по статусу. Неизвестное значение — `400`, `errors.status = invalid`.
+          schema:
+            $ref: '#/components/schemas/DocumentStatus'
+      responses:
+        '200':
+          description: Карточки документов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Document'
+        '400':
+          description: Неизвестный статус
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDocumentsValidationError'
+              example: { message: Validation failed, errors: { status: invalid } }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+    post:
+      tags: [Documents]
+      operationId: createDocument
+      summary: Создать документ
+      description: |
+        Документ сразу создаётся в статусе `pending` с версией `1`.
+
+        Проверки по порядку:
+        1. `401` `Unauthenticated`;
+        2. `415` `Expected multipart/form-data` — тело не `multipart/form-data`;
+        3. `413` `File is too large` — файл больше 10 МБ (10 485 760 байт);
+        4. `400` `Validation failed` — ошибки полей:
+           - `title`: `required` — нет или пустое; `invalid` — длиннее 255 символов;
+           - `signingMode`: `required` — нет или пустое; `invalid` — не `sequential` и не `parallel`;
+           - `signers`: `required` — нет, пустое или в списке нет ни одного username;
+             `invalid` — username повторяется;
+           - `file`: `required` — файла нет;
+        5. `400` `Validation failed` с `errors: { signers: invalid }` — есть неизвестный username;
+        6. `415` `Only PDF files are allowed` — у части `file` `Content-Type` не `application/pdf`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateDocumentForm'
+            encoding:
+              file:
+                contentType: application/pdf
+      responses:
+        '201':
+          description: Документ создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          description: Ошибки полей
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateDocumentValidationError'
+              examples:
+                emptyForm:
+                  summary: Пустая форма
+                  value:
+                    message: Validation failed
+                    errors: { title: required, signingMode: required, signers: required, file: required }
+                unknownSigner:
+                  summary: Неизвестный или повторяющийся username
+                  value: { message: Validation failed, errors: { signers: invalid } }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          description: Неподдерживаемое тело или файл
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeError'
+              examples:
+                notMultipart: { value: { message: Expected multipart/form-data } }
+                notPdf: { value: { message: Only PDF files are allowed } }
+
+  /documents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [Documents]
+      operationId: getDocument
+      summary: Карточка документа
+      responses:
+        '200':
+          description: Карточка документа
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /documents/{id}/file:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [Documents]
+      operationId: downloadDocumentFile
+      summary: Скачать файл текущей версии
+      responses:
+        '200':
+          description: Содержимое файла
+          headers:
+            Content-Disposition:
+              description: |
+                `attachment; filename="<currentVersion.fileName>"`. Можно дополнительно
+                указать `filename*=UTF-8''...` для имён с кириллицей.
+              schema:
+                type: string
+              example: attachment; filename="lease.pdf"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+  /documents/{id}/versions:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [Documents]
+      operationId: uploadDocumentVersion
+      summary: Загрузить новую версию
+      description: |
+        Номер версии увеличивается на 1, документ снова становится `pending`,
+        подписи и отказы предыдущей версии больше не учитываются.
+
+        Проверки по порядку:
+        1. `401` `Unauthenticated`;
+        2. `415` `Expected multipart/form-data`;
+        3. `413` `File is too large`;
+        4. `400` `Validation failed` — `errors: { file: required }`;
+        5. `415` `Only PDF files are allowed` — у части `file` `Content-Type` не `application/pdf`;
+        6. `404` `Document not found` — документа нет или он вам не виден;
+        7. `403` `Only the owner can upload a new version` — вы не владелец;
+        8. `409` `Signed document cannot be changed` — документ `signed`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadVersionForm'
+            encoding:
+              file:
+                contentType: application/pdf
+      responses:
+        '201':
+          description: Новая версия загружена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          description: Нет файла
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadVersionValidationError'
+              example: { message: Validation failed, errors: { file: required } }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Вы не владелец
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadVersionForbiddenError'
+              example: { message: Only the owner can upload a new version }
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '409':
+          description: Документ уже подписан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadVersionConflictError'
+              example: { message: Signed document cannot be changed }
+        '413':
+          $ref: '#/components/responses/FileTooLarge'
+        '415':
+          description: Неподдерживаемое тело или файл
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedMediaTypeError'
+              examples:
+                notMultipart: { value: { message: Expected multipart/form-data } }
+                notPdf: { value: { message: Only PDF files are allowed } }
+
+  /documents/{id}/signatures/challenge:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [Documents]
+      operationId: createSignChallenge
+      summary: Выдать challenge для подписи текущей версии
+      description: |
+        Тело не нужно. Challenge имеет формат
+        `sig_<sha256 текущей версии>_<32 случайных hex-символа>`, одноразовый,
+        живёт 5 минут и годится только для этого пользователя и этого документа.
+
+        Проверки по порядку:
+        1. `401` `Unauthenticated`;
+        2. `404` `Document not found`;
+        3. `403` `You are not a signer of this document`;
+        4. `409` `Document is not awaiting signatures` — документ не `pending`;
+        5. `409` `You have already signed this version`;
+        6. `409` `Not your turn to sign` — `sequential`, и кто-то перед вами ещё не подписал.
+      responses:
+        '201':
+          description: Challenge выдан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignChallenge'
+        '400':
+          $ref: '#/components/responses/InvalidJsonBody'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/NotASigner'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '409':
+          description: Подписать сейчас нельзя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignBlockedConflictError'
+              examples:
+                notPending: { value: { message: Document is not awaiting signatures } }
+                alreadySigned: { value: { message: You have already signed this version } }
+                notYourTurn: { value: { message: Not your turn to sign } }
+
+  /documents/{id}/signatures:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [Documents]
+      operationId: signDocument
+      summary: Подписать документ
+      description: |
+        Тело — ответ Key Vault на `POST /assert` с challenge из
+        `POST /documents/{id}/signatures/challenge`. Если подписали все — документ `signed`.
+
+        Проверки по порядку:
+        1. `401` `Unauthenticated`;
+        2. `400` `Validation failed` — `assertion`, `signature` обязательны и непустые;
+        3. `404` `Document not found`;
+        4. `403` `You are not a signer of this document`;
+        5. `409` `Document is not awaiting signatures`;
+        6. `409` `You have already signed this version`;
+        7. `409` `Not your turn to sign`;
+        8. `401` `Invalid signature`;
+        9. `401` `Invalid assertion`;
+        10. `401` `Assertion was issued for another rpId`;
+        11. `401` `Assertion expired`;
+        12. `403` `Assertion was issued for another user` — `username` в assertion не текущий пользователь;
+        13. `401` `Challenge is invalid, expired or already used` — challenge не выдавался этому
+            пользователю для этого документа, истёк или уже использован;
+        14. `409` `Document has changed, request a new challenge` — challenge выдан для старой версии.
+
+        Challenge помечается использованным только после всех проверок.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignedAssertion'
+      responses:
+        '201':
+          description: Подпись добавлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          description: Невалидное тело
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SignedAssertionValidationError'
+                  - $ref: '#/components/schemas/InvalidJsonBodyError'
+              examples:
+                missingFields: { value: { message: Validation failed, errors: { assertion: required, signature: required } } }
+                invalidJson: { value: { message: Invalid JSON body } }
+        '401':
+          description: Нет токена или подтверждение не прошло проверку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUnauthorizedError'
+              examples:
+                unauthenticated: { value: { message: Unauthenticated } }
+                invalidSignature: { value: { message: Invalid signature } }
+                invalidAssertion: { value: { message: Invalid assertion } }
+                anotherRpId: { value: { message: Assertion was issued for another rpId } }
+                expired: { value: { message: Assertion expired } }
+                challenge: { value: { message: 'Challenge is invalid, expired or already used' } }
+        '403':
+          description: Нет права подписывать
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignForbiddenError'
+              examples:
+                notASigner: { value: { message: You are not a signer of this document } }
+                anotherUser: { value: { message: Assertion was issued for another user } }
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '409':
+          description: Подписать сейчас нельзя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignConflictError'
+              examples:
+                notPending: { value: { message: Document is not awaiting signatures } }
+                alreadySigned: { value: { message: You have already signed this version } }
+                notYourTurn: { value: { message: Not your turn to sign } }
+                changed: { value: { message: 'Document has changed, request a new challenge' } }
+
+  /documents/{id}/decline:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    post:
+      tags: [Documents]
+      operationId: declineDocument
+      summary: Отказаться подписывать
+      description: |
+        Документ становится `declined`. Очередь `sequential` для отказа не важна.
+
+        Проверки по порядку:
+        1. `401` `Unauthenticated`;
+        2. `400` `Validation failed` — `reason`: `required` — нет или пустое; `invalid` — длиннее 500 символов;
+        3. `404` `Document not found`;
+        4. `403` `You are not a signer of this document`;
+        5. `409` `Document is not awaiting signatures`;
+        6. `409` `You have already signed this version`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineRequest'
+      responses:
+        '200':
+          description: Документ отклонён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          description: Невалидное тело
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DeclineValidationError'
+                  - $ref: '#/components/schemas/InvalidJsonBodyError'
+              examples:
+                missingReason: { value: { message: Validation failed, errors: { reason: required } } }
+                invalidJson: { value: { message: Invalid JSON body } }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/NotASigner'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '409':
+          description: Отказаться сейчас нельзя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeclineConflictError'
+              examples:
+                notPending: { value: { message: Document is not awaiting signatures } }
+                alreadySigned: { value: { message: You have already signed this version } }
+
+  /documents/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/DocumentId'
+    get:
+      tags: [Documents]
+      operationId: listDocumentEvents
+      summary: Журнал документа
+      description: |
+        Все действия по порядку (по возрастанию `id`). Каждое событие связано
+        с предыдущим через хеш — см. схему `DocumentEvent`.
+      responses:
+        '200':
+          description: События документа
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentEvent'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: '`accessToken` из `POST /auth/sessions`'
+
+  parameters:
+    DocumentId:
+      name: id
+      in: path
+      required: true
+      description: id документа. Нечисловой id — `404 Document not found`.
+      schema:
+        type: string
+        pattern: '^[0-9]+$'
+      example: '7'
+
+  responses:
+    InvalidJsonBody:
+      description: 'Тело не нужно, но если прислать `Content-Type: application/json` с невалидным JSON — эта ошибка'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InvalidJsonBodyError'
+          example: { message: Invalid JSON body }
+    Unauthenticated:
+      description: 'Нет заголовка `Authorization: Bearer <token>` или токен неизвестен'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UnauthenticatedError'
+          example: { message: Unauthenticated }
+    DocumentNotFound:
+      description: Документа нет или он вам не виден (вы не владелец и не подписант)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DocumentNotFoundError'
+          example: { message: Document not found }
+    NotASigner:
+      description: Вы не подписант этого документа
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotASignerError'
+          example: { message: You are not a signer of this document }
+    FileTooLarge:
+      description: Файл больше 10 МБ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/FileTooLargeError'
+          example: { message: File is too large }
+
+  schemas:
+    # ---------- Сущности ----------
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, username]
+      properties:
+        id: { type: integer, example: 1 }
+        username: { type: string, example: alice }
+
+    AuthChallenge:
+      type: object
+      additionalProperties: false
+      required: [challenge, rpId, expiresAt]
+      properties:
+        challenge:
+          type: string
+          description: Случайная строка, которую невозможно угадать
+          example: ch_9cac3c1c432a62a5bd3cabf014e9f592
+        rpId:
+          type: string
+          description: Идентификатор вашего API из конфигурации
+          example: team42
+        expiresAt:
+          type: string
+          format: date-time
+          description: Через 5 минут после выдачи
+          example: '2026-10-10T17:47:05.000Z'
+
+    SignedAssertion:
+      type: object
+      description: Ответ Key Vault на `POST /assert` без изменений
+      required: [assertion, signature]
+      properties:
+        assertion:
+          type: string
+          minLength: 1
+          example: eyJzdWIiOiJrdl91XzAwMSIsInVzZXJuYW1lIjoiYWxpY2UiLCJycElkIjoidGVhbTQyIiwiY2hhbGxlbmdlIjoiY2hfOWNhYzNjMWM0MzJhNjJhNWJkM2NhYmYwMTRlOWY1OTIiLCJpYXQiOjE3OTE2NTQxNDUsImV4cCI6MTc5MTY1NDIwNX0
+        signature:
+          type: string
+          minLength: 1
+          example: jCb3DwaMmdjsy7mXku50-FLdBiwVagGqQH1yN6t9X-hAMkW7P6cB4B99_2Sh9iBMsoL5kcZYwCT0KtF6TUG4Bw
+
+    Session:
+      type: object
+      additionalProperties: false
+      required: [accessToken, user]
+      properties:
+        accessToken:
+          type: string
+          description: 'Случайный токен для `Authorization: Bearer <accessToken>`'
+          example: 033864fe77b534226b7bf349129e5cf2e2cb3b5ae7c519b6f5ef96a01e03991a
+        user:
+          $ref: '#/components/schemas/User'
+
+    DocumentStatus:
+      type: string
+      enum: [pending, signed, declined]
+
+    SigningMode:
+      type: string
+      enum: [sequential, parallel]
+      description: |
+        `sequential` — подписанты подписывают строго по порядку `position`;
+        `parallel` — в любом порядке.
+
+    Document:
+      type: object
+      description: Карточка документа глазами текущего пользователя
+      additionalProperties: false
+      required: [id, title, status, signingMode, owner, currentVersion, signers, canSign, createdAt, updatedAt]
+      properties:
+        id: { type: integer, example: 7 }
+        title: { type: string, example: Договор аренды }
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        signingMode:
+          $ref: '#/components/schemas/SigningMode'
+        owner:
+          $ref: '#/components/schemas/User'
+        currentVersion:
+          $ref: '#/components/schemas/DocumentVersion'
+        signers:
+          type: array
+          description: В порядке `position` (1, 2, …), как их передали при создании
+          items:
+            $ref: '#/components/schemas/Signer'
+        canSign:
+          type: boolean
+          description: |
+            Может ли текущий пользователь подписать документ прямо сейчас: он подписант,
+            документ `pending`, он ещё не подписал текущую версию и (для `sequential`)
+            сейчас его очередь.
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-10-10T17:40:00.000Z'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Последнее изменение — новая версия, подпись или отказ. При создании равен `createdAt`.
+          example: '2026-10-10T17:50:12.000Z'
+
+    DocumentVersion:
+      type: object
+      additionalProperties: false
+      required: [version, fileName, size, sha256, uploadedAt]
+      properties:
+        version: { type: integer, minimum: 1, example: 2 }
+        fileName:
+          type: string
+          description: Имя файла, с которым его загрузили
+          example: lease.pdf
+        size:
+          type: integer
+          description: Размер файла в байтах
+          example: 48213
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 содержимого файла, hex в нижнем регистре
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+        uploadedAt:
+          type: string
+          format: date-time
+          example: '2026-10-10T17:47:05.000Z'
+
+    Signer:
+      type: object
+      additionalProperties: false
+      required: [position, user, status, signedAt, declineReason]
+      properties:
+        position: { type: integer, minimum: 1, example: 1 }
+        user:
+          $ref: '#/components/schemas/User'
+        status:
+          type: string
+          enum: [waiting, signed, declined]
+          description: Решение по текущей версии
+        signedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Заполнен только у `signed`
+          example: '2026-10-10T17:50:12.000Z'
+        declineReason:
+          type: [string, 'null']
+          description: Заполнен только у `declined`
+          example: null
+
+    SignChallenge:
+      type: object
+      additionalProperties: false
+      required: [challenge, rpId, expiresAt, version, sha256]
+      properties:
+        challenge:
+          type: string
+          pattern: '^sig_[0-9a-f]{64}_[0-9a-f]{32}$'
+          description: '`sig_<sha256 текущей версии>_<32 случайных hex-символа>`'
+          example: sig_9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08_3f2a9c0e5b7d41a8b6c2e9f01d3a5b7c
+        rpId: { type: string, example: team42 }
+        expiresAt:
+          type: string
+          format: date-time
+          description: Через 5 минут после выдачи
+          example: '2026-10-10T17:52:05.000Z'
+        version:
+          type: integer
+          description: Номер текущей версии
+          example: 2
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 текущей версии
+          example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+
+    DocumentEvent:
+      type: object
+      additionalProperties: false
+      required: [id, type, userId, version, createdAt, prevHash, hash]
+      description: |
+        Событие журнала. Хеш считается так:
+
+        `hash = sha256(prevHash + "|" + type + "|" + userId + "|" + version + "|" + createdAt)`
+
+        - `prevHash` первого события документа — 64 нуля, остальных — `hash` предыдущего события;
+        - `createdAt` — ровно та строка, которую API возвращает в поле `createdAt`;
+        - результат — hex в нижнем регистре.
+
+        Для примера ниже строка для хеширования —
+        `0000000000000000000000000000000000000000000000000000000000000000|document_created|1|1|2026-10-10T17:40:00.000Z`.
+      properties:
+        id: { type: integer, example: 1 }
+        type:
+          type: string
+          enum: [document_created, version_uploaded, signature_added, document_declined, document_signed]
+          description: |
+            - `document_created` — документ создан (`userId` — владелец);
+            - `version_uploaded` — загружена новая версия (владелец);
+            - `signature_added` — подписант подписал (подписант);
+            - `document_declined` — подписант отказался (подписант);
+            - `document_signed` — подписали все, сразу после последней подписи (последний подписант).
+          example: document_created
+        userId: { type: integer, example: 1 }
+        version:
+          type: integer
+          description: Номер текущей версии на момент события
+          example: 1
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-10-10T17:40:00.000Z'
+        prevHash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          example: '0000000000000000000000000000000000000000000000000000000000000000'
+        hash:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          example: 91df5279f0e4f4e9a11d1c9474875cc14e566da0d493e5396343e1bba62c2f27
+
+    # ---------- Тела запросов ----------
+    CreateDocumentForm:
+      type: object
+      required: [title, signingMode, signers, file]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Пробелы по краям обрезаются
+          example: Договор аренды
+        signingMode:
+          $ref: '#/components/schemas/SigningMode'
+        signers:
+          type: string
+          description: |
+            Usernames через запятую. Пробелы вокруг имён и пустые элементы игнорируются.
+            Порядок = порядок подписания. Владелец тоже может быть подписантом.
+          example: bob,charlie
+        file:
+          type: string
+          format: binary
+          description: 'PDF-файл до 10 МБ, у части `Content-Type: application/pdf`'
+
+    UploadVersionForm:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 'PDF-файл до 10 МБ, у части `Content-Type: application/pdf`'
+
+    DeclineRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          example: Неверная сумма в пункте 3
+
+    # ---------- Ошибки ----------
+    FieldError:
+      type: string
+      enum: [required, invalid]
+
+    SignedAssertionValidationError:
+      type: object
+      additionalProperties: false
+      required: [message, errors]
+      properties:
+        message: { const: Validation failed }
+        errors:
+          type: object
+          minProperties: 1
+          propertyNames: { enum: [assertion, signature] }
+          additionalProperties: { $ref: '#/components/schemas/FieldError' }
+
+    ListDocumentsValidationError:
+      type: object
+      additionalProperties: false
+      required: [message, errors]
+      properties:
+        message: { const: Validation failed }
+        errors:
+          type: object
+          minProperties: 1
+          propertyNames: { enum: [status] }
+          additionalProperties: { const: invalid }
+
+    CreateDocumentValidationError:
+      type: object
+      additionalProperties: false
+      required: [message, errors]
+      properties:
+        message: { const: Validation failed }
+        errors:
+          type: object
+          minProperties: 1
+          propertyNames: { enum: [title, signingMode, signers, file] }
+          additionalProperties: { $ref: '#/components/schemas/FieldError' }
+
+    UploadVersionValidationError:
+      type: object
+      additionalProperties: false
+      required: [message, errors]
+      properties:
+        message: { const: Validation failed }
+        errors:
+          type: object
+          additionalProperties: false
+          required: [file]
+          properties:
+            file: { const: required }
+
+    DeclineValidationError:
+      type: object
+      additionalProperties: false
+      required: [message, errors]
+      properties:
+        message: { const: Validation failed }
+        errors:
+          type: object
+          additionalProperties: false
+          required: [reason]
+          properties:
+            reason: { $ref: '#/components/schemas/FieldError' }
+
+    InvalidJsonBodyError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: Invalid JSON body }
+
+    UnauthenticatedError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: Unauthenticated }
+
+    SessionUnauthorizedError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - Invalid signature
+            - Invalid assertion
+            - Assertion was issued for another rpId
+            - Assertion expired
+            - Challenge is invalid, expired or already used
+            - User not found
+
+    SignUnauthorizedError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - Unauthenticated
+            - Invalid signature
+            - Invalid assertion
+            - Assertion was issued for another rpId
+            - Assertion expired
+            - Challenge is invalid, expired or already used
+
+    DocumentNotFoundError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: Document not found }
+
+    NotASignerError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: You are not a signer of this document }
+
+    SignForbiddenError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - You are not a signer of this document
+            - Assertion was issued for another user
+
+    UploadVersionForbiddenError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: Only the owner can upload a new version }
+
+    SignBlockedConflictError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - Document is not awaiting signatures
+            - You have already signed this version
+            - Not your turn to sign
+
+    SignConflictError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - Document is not awaiting signatures
+            - You have already signed this version
+            - Not your turn to sign
+            - Document has changed, request a new challenge
+
+    DeclineConflictError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - Document is not awaiting signatures
+            - You have already signed this version
+
+    UploadVersionConflictError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: Signed document cannot be changed }
+
+    FileTooLargeError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { const: File is too large }
+
+    UnsupportedMediaTypeError:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum:
+            - Expected multipart/form-data
+            - Only PDF files are allowed

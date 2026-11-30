@@ -1,0 +1,25 @@
+meta {
+  name: Outsider cannot read events
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/documents/{{signedDocId}}/events
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{eveToken}}
+}
+
+tests {
+  test("status 404", function () {
+    expect(res.status).to.equal(404);
+  });
+
+  test("body is { message: \"Document not found\" }", function () {
+    expect(res.body).to.eql({ message: "Document not found" });
+  });
+}

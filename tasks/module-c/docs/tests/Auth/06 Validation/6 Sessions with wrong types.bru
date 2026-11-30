@@ -1,0 +1,28 @@
+meta {
+  name: Sessions with wrong types
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/auth/sessions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "assertion": 123,
+    "signature": ["abc"]
+  }
+}
+
+tests {
+  test("status 400", function () {
+    expect(res.status).to.equal(400);
+  });
+
+  test("body is {\"message\":\"Validation failed\",\"errors\":{\"assertion\":\"invalid\",\"signature\":\"invalid\"}}", function () {
+    expect(res.body).to.eql({"message":"Validation failed","errors":{"assertion":"invalid","signature":"invalid"}});
+  });
+}

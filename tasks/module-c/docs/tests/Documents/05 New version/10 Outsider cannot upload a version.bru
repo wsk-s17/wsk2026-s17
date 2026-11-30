@@ -1,0 +1,29 @@
+meta {
+  name: Outsider cannot upload a version
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/documents/{{docId}}/versions
+  body: multipartForm
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{eveToken}}
+}
+
+body:multipart-form {
+  file: @file(fixtures/contract-v2.pdf)
+}
+
+tests {
+  test("status 404", function () {
+    expect(res.status).to.equal(404);
+  });
+
+  test("body is { message: \"Document not found\" }", function () {
+    expect(res.body).to.eql({ message: "Document not found" });
+  });
+}
